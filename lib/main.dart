@@ -95,6 +95,7 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
         children: [
           // 1. Central Face/Activity Widget
           Center(
+            // ... (Keep your existing ValueListenableBuilder for the central icon)
             child: ValueListenableBuilder<bool>(
               valueListenable: RobotBrain.instance.isMuted,
               builder: (context, isMuted, child) {
@@ -184,6 +185,36 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
 
                 Row(
                   children: [
+                    // --- SUBTITLES TOGGLE BUTTON ---
+                    ValueListenableBuilder<bool>(
+                      valueListenable: RobotBrain.instance.showSubtitles,
+                      builder: (context, showSubs, child) {
+                        return Container(
+                          margin: const EdgeInsets.only(right: 10),
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: showSubs
+                                  ? Colors.white.withValues(alpha: 0.2)
+                                  : Colors.white10,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                            ),
+                            onPressed: () {
+                              RobotBrain.instance.showSubtitles.value =
+                                  !showSubs;
+                            },
+                            icon: Icon(
+                              showSubs ? Icons.subtitles : Icons.subtitles_off,
+                            ),
+                            label: Text(showSubs ? "Subs ON" : "Subs OFF"),
+                          ),
+                        );
+                      },
+                    ),
+
                     // --- NEW SESSION BUTTON ---
                     Container(
                       margin: const EdgeInsets.only(right: 10),
@@ -243,11 +274,56 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
             ),
           ),
 
+          // 3. Subtitle Display Overlay (Bottom)
+          Positioned(
+            bottom: 60,
+            left: 40,
+            right: 40,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: RobotBrain.instance.showSubtitles,
+              builder: (context, showSubs, child) {
+                if (!showSubs) return const SizedBox.shrink();
+
+                return ValueListenableBuilder<String>(
+                  valueListenable: RobotBrain.instance.currentSubtitle,
+                  builder: (context, subtitle, child) {
+                    return AnimatedOpacity(
+                      opacity: subtitle.isNotEmpty ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          subtitle,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w500,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+
+          // 4. Session Cleared Notification
           Positioned(
             top: 92,
             left: 0,
             right: 0,
             child: IgnorePointer(
+              // ... (Keep your existing _sessionClearedVisible widget)
               child: AnimatedOpacity(
                 opacity: _sessionClearedVisible ? 1 : 0,
                 duration: const Duration(milliseconds: 180),

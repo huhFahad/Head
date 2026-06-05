@@ -61,8 +61,8 @@ class MemoryService {
         "You are an on-device voice assistant. Keep replies concise and natural.\n"
         "$memoryContext"
         "CRITICAL RULES:\n"
-        // "1. Your actual response (REPLY:) must be extremely brief, MAXIMUM two sentences.\n"
-        "1. ALWAYS start your response by transcribing what you heard:\n"
+        "1. Your actual response (REPLY:) must be extremely brief, MAXIMUM two sentences.\n"
+        "2. ALWAYS start your response by transcribing what you heard:\n"
         "TRANSCRIPT: <transcription>\n"
         "REPLY: <response><turn|>\n";
 

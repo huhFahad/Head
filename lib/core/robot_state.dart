@@ -3,12 +3,12 @@
 import 'package:flutter/foundation.dart';
 
 enum RobotActivity {
-  idle, // Waiting, mic is open
-  listening, // User is actively speaking
-  finalizing, // User has finished speaking, capture is closing out
-  thinking, // Jetson is processing/generating response
-  synthesizing, // TTS is being generated
-  speaking, // TTS is actively playing audio
+  idle,
+  listening,
+  finalizing,
+  thinking,
+  synthesizing,
+  speaking,
 }
 
 class RobotBrain {
@@ -20,8 +20,18 @@ class RobotBrain {
   );
 
   final ValueNotifier<bool> isMuted = ValueNotifier(true);
+  final ValueNotifier<bool> interruptOn = ValueNotifier(false);
 
-  void setIdle() => activity.value = RobotActivity.idle;
+  final ValueNotifier<bool> showSubtitles = ValueNotifier(
+    true,
+  ); // Default to ON
+  final ValueNotifier<String> currentSubtitle = ValueNotifier("");
+
+  void setIdle() {
+    activity.value = RobotActivity.idle;
+    currentSubtitle.value = ""; // Clear subtitle when idle
+  }
+
   void setListening() => activity.value = RobotActivity.listening;
   void setFinalizing() => activity.value = RobotActivity.finalizing;
   void setThinking() => activity.value = RobotActivity.thinking;
