@@ -323,7 +323,6 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
             left: 0,
             right: 0,
             child: IgnorePointer(
-              // ... (Keep your existing _sessionClearedVisible widget)
               child: AnimatedOpacity(
                 opacity: _sessionClearedVisible ? 1 : 0,
                 duration: const Duration(milliseconds: 180),
