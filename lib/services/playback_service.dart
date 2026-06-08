@@ -1,36 +1,35 @@
 // // lib/services/playback_service.dart
 
 // import 'package:flutter/foundation.dart';
-// import 'package:audioplayers/audioplayers.dart';
-// import 'package:supertonic_flutter/supertonic_flutter.dart';
+// import 'package:flutter_tts/flutter_tts.dart';
 // import 'package:head/core/robot_state.dart';
 
 // class PlaybackService {
 //   static final PlaybackService instance = PlaybackService._internal();
 //   PlaybackService._internal();
 
-//   final TTSAudioPlayer _player = TTSAudioPlayer();
+//   final FlutterTts _flutterTts = FlutterTts();
 
-//   final Map<int, TTSResult> _queue = {};
+//   final Map<int, String> _queue = {};
 //   int _nextPlayIdx = 0;
 //   bool _isPlaying = false;
 //   bool _isGenerationDone = false;
-//   int _pendingSyntheses = 0;
-
-//   // Set to 2 so the robot starts speaking immediately after the second sentence!
-//   final int _prebufferLimit = 2;
 
 //   Future<void> init() async {
-//     _player.playerStateStream.listen((state) {
-//       if (state == PlayerState.completed) {
-//         _playNext();
-//       }
-//     });
+//     // Configure FlutterTts
+//     await _flutterTts.setSharedInstance(true);
+//     // await _flutterTts.setLanguage("en_US-lessac-low");
+//     await _flutterTts.setSpeechRate(0.6); // Adjust for natural speed
+//     await _flutterTts.setVolume(1.0);
+//     await _flutterTts.setPitch(1.0);
+
+//     // Forces OS to wait until the sentence is completely spoken before returning
+//     await _flutterTts.awaitSpeakCompletion(true);
 //   }
 
-//   void enqueueResult(int index, TTSResult result) {
-//     debugPrint("📦 [Playback] enqueue sentence $index");
-//     _queue[index] = result;
+//   void enqueueSentence(int index, String text) {
+//     debugPrint("📦 [Playback] enqueue text $index: $text");
+//     _queue[index] = text;
 //     _checkAndPlay();
 //   }
 
@@ -40,49 +39,25 @@
 //     _checkAndPlay();
 //   }
 
-//   void markSynthesisStarted(int index) {
-//     _pendingSyntheses++;
-//     debugPrint(
-//       "🧪 [Playback] synthesis started for sentence $index (pending=$_pendingSyntheses)",
-//     );
-//     RobotBrain.instance.setSynthesizing();
-//   }
-
-//   void markSynthesisFinished(int index) {
-//     if (_pendingSyntheses > 0) {
-//       _pendingSyntheses--;
-//     }
-//     debugPrint(
-//       "🧪 [Playback] synthesis finished for sentence $index (pending=$_pendingSyntheses)",
-//     );
-//     _checkAndPlay();
-//   }
-
 //   Future<void> resetForNewTurn() async {
 //     debugPrint("🧼 [Playback] resetting queue for new turn");
-//     await _player.stop();
+//     await _flutterTts.stop();
 //     _queue.clear();
 //     _nextPlayIdx = 0;
 //     _isPlaying = false;
 //     _isGenerationDone = false;
-//     _pendingSyntheses = 0;
+//     RobotBrain.instance.currentSubtitle.value = "";
 //   }
 
 //   void _checkAndPlay() {
 //     if (_isPlaying) return;
 
 //     if (_queue.containsKey(_nextPlayIdx)) {
-//       bool meetsLimit = _queue.length >= _prebufferLimit;
-//       debugPrint(
-//         "⏯️ [Playback] next=$_nextPlayIdx queue=${_queue.length} prebuffer=$_prebufferLimit done=$_isGenerationDone playNow=${meetsLimit || _isGenerationDone}",
-//       );
-//       if (meetsLimit || _isGenerationDone) {
-//         _playNext();
-//       }
-//     } else if (_isGenerationDone && _queue.isEmpty && _pendingSyntheses == 0) {
-//       // Everything played
+//       _playNext();
+//     } else if (_isGenerationDone && _queue.isEmpty) {
 //       _isPlaying = false;
 //       RobotBrain.instance.setIdle();
+//       RobotBrain.instance.currentSubtitle.value = "";
 //     }
 //   }
 
@@ -91,121 +66,103 @@
 //       _isPlaying = true;
 //       RobotBrain.instance.setSpeaking();
 
-//       final result = _queue.remove(_nextPlayIdx)!;
+//       final text = _queue.remove(_nextPlayIdx)!;
 //       debugPrint("🔊 [Playback] playing sentence $_nextPlayIdx");
 //       _nextPlayIdx++;
 
-//       await _player.play(result);
+//       // Update Subtitles
+//       RobotBrain.instance.currentSubtitle.value = text;
+
+//       // Speak text! (Will pause here until audio naturally finishes)
+//       await _flutterTts.speak(text);
+
+//       _isPlaying = false;
+//       _playNext(); // Recursively check for the next sentence
 //     } else {
 //       _isPlaying = false;
-//       if (_isGenerationDone && _pendingSyntheses == 0) {
+//       if (_isGenerationDone) {
 //         RobotBrain.instance.setIdle();
+//         RobotBrain.instance.currentSubtitle.value = "";
 //       }
 //     }
 //   }
+
+//   void stopAndClear() {
+//     _flutterTts.stop();
+//     _queue.clear();
+//     _nextPlayIdx = 0;
+//     _isPlaying = false;
+//     _isGenerationDone = false;
+//     RobotBrain.instance.setIdle();
+//     RobotBrain.instance.currentSubtitle.value = "";
+//   }
 // }
 
-// lib/services/playback_service.dart
 
 // lib/services/playback_service.dart
 
-import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'package:supertonic_flutter/supertonic_flutter.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:head/core/robot_state.dart';
-
-// Helper class to bind text to its audio file
-class QueuedSentence {
-  final String filePath;
-  final String text;
-  QueuedSentence(this.filePath, this.text);
-}
 
 class PlaybackService {
   static final PlaybackService instance = PlaybackService._internal();
   PlaybackService._internal();
 
-  final AudioPlayer _player = AudioPlayer();
+  final FlutterTts _flutterTts = FlutterTts();
 
-  final Map<int, QueuedSentence> _queue = {};
+  final Map<int, String> _queue = {};
   int _nextPlayIdx = 0;
   bool _isPlaying = false;
   bool _isGenerationDone = false;
-  int _pendingSyntheses = 0;
 
-  final int _prebufferLimit = 1;
+  // --- CHANGED: Wait for 2 sentences to prevent network gaps ---
+  final int _prebufferLimit = 2; 
 
   Future<void> init() async {
-    await _player.setAudioContext(
-      AudioContext(
-        android: AudioContextAndroid(
-          isSpeakerphoneOn: true,
-          audioMode: AndroidAudioMode.normal,
-          stayAwake: true,
-          contentType: AndroidContentType.speech,
-          usageType: AndroidUsageType.assistant,
-          audioFocus: AndroidAudioFocus.gain,
-        ),
-      ),
-    );
-
-    _player.onPlayerComplete.listen((_) {
-      _playNext();
-    });
+    await _flutterTts.setSharedInstance(true);
+    // await _flutterTts.setLanguage("en-US");
+    await _flutterTts.setSpeechRate(0.6); 
+    await _flutterTts.setVolume(1.0);
+    await _flutterTts.setPitch(1.0);
+    await _flutterTts.awaitSpeakCompletion(true); 
   }
 
-  // --- CHANGED: Now accepts the 'text' parameter ---
-  Future<void> enqueueResult(int index, TTSResult result, String text) async {
-    debugPrint("📦 [Playback] enqueue sentence $index");
-
-    final tempDir = await getTemporaryDirectory();
-    final file = File('${tempDir.path}/sentence_$index.wav');
-    await file.writeAsBytes(result.toWavBytes());
-
-    _queue[index] = QueuedSentence(file.path, text);
+  void enqueueSentence(int index, String text) {
+    debugPrint("📦 [Playback] enqueue text $index: $text");
+    _queue[index] = text;
     _checkAndPlay();
   }
 
   void onGenerationDone() {
+    debugPrint("🏁 [Playback] generation complete signaled");
     _isGenerationDone = true;
     _checkAndPlay();
   }
 
-  void markSynthesisStarted(int index) {
-    _pendingSyntheses++;
-    RobotBrain.instance.setSynthesizing();
-  }
-
-  void markSynthesisFinished(int index) {
-    if (_pendingSyntheses > 0) _pendingSyntheses--;
-    _checkAndPlay();
-  }
-
   Future<void> resetForNewTurn() async {
-    await _player.stop();
+    await _flutterTts.stop();
     _queue.clear();
     _nextPlayIdx = 0;
     _isPlaying = false;
     _isGenerationDone = false;
-    _pendingSyntheses = 0;
-    RobotBrain.instance.currentSubtitle.value = ""; // Clear subtitle
-    _cleanupTempFiles();
+    RobotBrain.instance.currentSubtitle.value = "";
   }
 
   void _checkAndPlay() {
     if (_isPlaying) return;
 
     if (_queue.containsKey(_nextPlayIdx)) {
+      // Start playing if we hit the limit, OR if LLaMA is completely done, 
+      // OR if we already started playing (index > 0)
       bool meetsLimit = _queue.length >= _prebufferLimit;
-      if (meetsLimit || _isGenerationDone) {
+      if (meetsLimit || _isGenerationDone || _nextPlayIdx > 0) {
         _playNext();
       }
-    } else if (_isGenerationDone && _queue.isEmpty && _pendingSyntheses == 0) {
+    } else if (_isGenerationDone && _queue.isEmpty) {
       _isPlaying = false;
       RobotBrain.instance.setIdle();
-      _cleanupTempFiles();
+      RobotBrain.instance.currentSubtitle.value = "";
     }
   }
 
@@ -214,35 +171,36 @@ class PlaybackService {
       _isPlaying = true;
       RobotBrain.instance.setSpeaking();
 
-      final item = _queue.remove(_nextPlayIdx)!;
+      if (_nextPlayIdx == 0) {
+        RobotBrain.instance.markFirstResponse();
+      }
+
+      final text = _queue.remove(_nextPlayIdx)!;
       debugPrint("🔊 [Playback] playing sentence $_nextPlayIdx");
       _nextPlayIdx++;
 
-      // --- NEW: Update the subtitle UI right as audio starts ---
-      RobotBrain.instance.currentSubtitle.value = item.text;
+      RobotBrain.instance.currentSubtitle.value = text;
 
-      await _player.play(DeviceFileSource(item.filePath));
+      await _flutterTts.speak(text);
+
+      _isPlaying = false;
+      _playNext(); // Recursively play next
     } else {
       _isPlaying = false;
-      if (_isGenerationDone && _pendingSyntheses == 0) {
+      if (_isGenerationDone) {
         RobotBrain.instance.setIdle();
-        _cleanupTempFiles();
+        RobotBrain.instance.currentSubtitle.value = "";
       }
     }
   }
 
-  Future<void> _cleanupTempFiles() async {
-    try {
-      final tempDir = await getTemporaryDirectory();
-      final dir = Directory(tempDir.path);
-      final entities = await dir.list().toList();
-      for (var entity in entities) {
-        if (entity is File &&
-            entity.path.contains('sentence_') &&
-            entity.path.endsWith('.wav')) {
-          await entity.delete();
-        }
-      }
-    } catch (_) {}
+  void stopAndClear() {
+    _flutterTts.stop();
+    _queue.clear();
+    _nextPlayIdx = 0;
+    _isPlaying = false;
+    _isGenerationDone = false;
+    RobotBrain.instance.setIdle();
+    RobotBrain.instance.currentSubtitle.value = "";
   }
 }

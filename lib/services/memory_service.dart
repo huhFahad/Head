@@ -19,6 +19,8 @@ class MemoryService {
   final List<String> _sessionFacts = [];
   final int maxHistoryTurns = 6;
 
+  List<String> get currentFacts => _sessionFacts;
+
   Future<void> init() async {
     debugPrint("🧠 [Memory] Session memory initialized in RAM.");
   }
@@ -36,7 +38,6 @@ class MemoryService {
     _conversationHistory.add(
       Message("model", "TRANSCRIPT: $userText\nREPLY: $assistantReply"),
     );
-
     if (_conversationHistory.length > maxHistoryTurns * 2) {
       _conversationHistory.removeRange(
         0,
@@ -58,7 +59,7 @@ class MemoryService {
 
     String prompt =
         "<|turn|>system\n"
-        "You are an on-device voice assistant. Keep replies concise and natural.\n"
+        "Your name is Cento. You are a robot, nothing more or less -- do not address yourself as anything other than a robot named Cento. Keep replies concise and natural.\n"
         "$memoryContext"
         "CRITICAL RULES:\n"
         "1. Your actual response (REPLY:) must be extremely brief, MAXIMUM two sentences.\n"

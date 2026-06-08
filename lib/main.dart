@@ -2,7 +2,7 @@
 
 import 'dart:async';
 import 'package:flutter/material.dart';
-// import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:head/services/tts_service.dart';
 import 'package:head/services/playback_service.dart';
 import 'package:head/services/jetson_link_service.dart';
@@ -87,6 +87,60 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
     RobotBrain.instance.setIdle();
   }
 
+  void _showMemoryDialog(BuildContext context) {
+    final facts = MemoryService.instance.currentFacts;
+
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          backgroundColor: Colors.grey[900],
+          title: const Row(
+            children: [
+              Icon(Icons.memory, color: Colors.orange),
+              SizedBox(width: 10),
+              Text("Session Memory", style: TextStyle(color: Colors.white)),
+            ],
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: facts.isEmpty
+                ? const Text(
+                    "No facts learned yet this session.",
+                    style: TextStyle(color: Colors.white70),
+                  )
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: facts.length,
+                    itemBuilder: (context, index) {
+                      return ListTile(
+                        leading: const Icon(
+                          Icons.check,
+                          color: Colors.greenAccent,
+                          size: 20,
+                        ),
+                        title: Text(
+                          facts[index],
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text(
+                "Close",
+                style: TextStyle(color: Colors.blueAccent),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -95,7 +149,6 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
         children: [
           // 1. Central Face/Activity Widget
           Center(
-            // ... (Keep your existing ValueListenableBuilder for the central icon)
             child: ValueListenableBuilder<bool>(
               valueListenable: RobotBrain.instance.isMuted,
               builder: (context, isMuted, child) {
@@ -174,18 +227,27 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  "Robot Controller",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                // --- CHANGED: Long Press to open memory ---
+                GestureDetector(
+                  onLongPress: () => _showMemoryDialog(context),
+                  child: Container(
+                    padding: const EdgeInsets.all(8.0),
+                    color: Colors
+                        .transparent, // Ensures the whole area is clickable
+                    child: const Text(
+                      "Robot Controller",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
 
                 Row(
                   children: [
-                    // --- SUBTITLES TOGGLE BUTTON ---
+                    // Subtitles Toggle
                     ValueListenableBuilder<bool>(
                       valueListenable: RobotBrain.instance.showSubtitles,
                       builder: (context, showSubs, child) {
@@ -198,9 +260,6 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
                                   : Colors.white10,
                               foregroundColor: Colors.white,
                               elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                              ),
                             ),
                             onPressed: () {
                               RobotBrain.instance.showSubtitles.value =
@@ -215,7 +274,7 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
                       },
                     ),
 
-                    // --- NEW SESSION BUTTON ---
+                    // New Session
                     Container(
                       margin: const EdgeInsets.only(right: 10),
                       child: ElevatedButton.icon(
@@ -223,19 +282,14 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
                           backgroundColor: Colors.blue.withValues(alpha: 0.3),
                           foregroundColor: Colors.blueAccent,
                           elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
                         ),
-                        onPressed: () async {
-                          await _clearSession();
-                        },
+                        onPressed: () async => await _clearSession(),
                         icon: const Icon(Icons.cleaning_services),
                         label: const Text("New Session"),
                       ),
                     ),
 
-                    // --- MANUALLY MUTE TOGGLE BUTTON ---
+                    // Mute
                     ValueListenableBuilder<bool>(
                       valueListenable: RobotBrain.instance.isMuted,
                       builder: (context, isMuted, child) {
@@ -250,9 +304,6 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
                                   ? Colors.redAccent
                                   : Colors.white,
                               elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                              ),
                             ),
                             onPressed: () {
                               RobotBrain.instance.isMuted.value = !isMuted;
@@ -305,13 +356,32 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 22,
-                            fontWeight: FontWeight.w500,
                             height: 1.3,
                           ),
                         ),
                       ),
                     );
                   },
+                );
+              },
+            ),
+          ),
+
+          // --- Latency Metric Display (Bottom Right) ---
+          Positioned(
+            bottom: 15,
+            right: 20,
+            child: ValueListenableBuilder<String>(
+              valueListenable: RobotBrain.instance.latencyMetric,
+              builder: (context, metric, child) {
+                if (metric.isEmpty) return const SizedBox.shrink();
+                return Text(
+                  metric,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontStyle: FontStyle.italic,
+                  ),
                 );
               },
             ),

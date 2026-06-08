@@ -47,6 +47,9 @@ class JetsonLinkService {
 
     String promptString = await MemoryService.instance.buildPrompt();
     promptString = promptString.replaceAll("<__media__>", _mediaMarker);
+
+    RobotBrain.instance.markRequestStart();
+
     debugPrint(
       "📨 [Jetson] sendAudio prompt=${promptString.length} chars wav=${base64Wav.length} b64 chars",
     );

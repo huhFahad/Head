@@ -41,9 +41,7 @@ dependencies:
   permission_handler: ^12.0.3
   http: ^1.6.0
   path: ^1.9.1
-  supertonic_flutter: ^1.0.0
-  audioplayers: ^6.7.0
-
+  flutter_tts: ^4.2.5
 dev_dependencies:
   flutter_test:
     sdk: flutter
