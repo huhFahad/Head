@@ -22,14 +22,29 @@ class RobotBrain {
   final ValueNotifier<bool> isMuted = ValueNotifier(true);
   final ValueNotifier<bool> interruptOn = ValueNotifier(false);
 
-  final ValueNotifier<bool> showSubtitles = ValueNotifier(
-    true,
-  ); // Default to ON
+  final ValueNotifier<bool> showSubtitles = ValueNotifier(true);
   final ValueNotifier<String> currentSubtitle = ValueNotifier("");
+
+  final ValueNotifier<String> latencyMetric = ValueNotifier("");
+  DateTime? _requestStartTime;
+
+  void markRequestStart() {
+    _requestStartTime = DateTime.now();
+    latencyMetric.value = ""; // Clear old metric
+  }
+
+  void markFirstResponse() {
+    if (_requestStartTime != null) {
+      final diff = DateTime.now().difference(_requestStartTime!);
+      final secs = diff.inMilliseconds / 1000.0;
+      latencyMetric.value = "Response in ${secs.toStringAsFixed(2)}s";
+      _requestStartTime = null;
+    }
+  }
 
   void setIdle() {
     activity.value = RobotActivity.idle;
-    currentSubtitle.value = ""; // Clear subtitle when idle
+    currentSubtitle.value = "";
   }
 
   void setListening() => activity.value = RobotActivity.listening;
@@ -37,7 +52,4 @@ class RobotBrain {
   void setThinking() => activity.value = RobotActivity.thinking;
   void setSynthesizing() => activity.value = RobotActivity.synthesizing;
   void setSpeaking() => activity.value = RobotActivity.speaking;
-
-  final ValueNotifier<String> userTranscript = ValueNotifier("");
-  final ValueNotifier<String> agentReply = ValueNotifier("");
 }
