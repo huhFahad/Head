@@ -181,6 +181,11 @@ class PlaybackService {
       var cleanText = rawText.replaceAll(RegExp(r'[*_~]'), '');
       // 2. Remove emojis (basic emoji regex range)
       cleanText = cleanText.replaceAll(RegExp(r'[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]', unicode: true), '');
+      // 3. Remove periods after single-letter initials before names
+      cleanText = cleanText.replaceAllMapped(
+        RegExp(r'\b([A-Z])\.(?=\s+[A-Z])'),
+        (match) => match.group(1)!,
+      );
       
       debugPrint("🔊 [Playback] playing sentence $_nextPlayIdx: $cleanText");
 
