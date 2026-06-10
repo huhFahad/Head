@@ -5,7 +5,6 @@ import 'package:vad/vad.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:head/core/robot_state.dart';
 import 'package:head/utils/audio_utils.dart';
-import 'package:head/services/tts_service.dart';
 import 'package:head/services/jetson_link_service.dart';
 
 class VadInputService {
@@ -49,7 +48,6 @@ class VadInputService {
       RobotBrain.instance.setThinking();
 
       String b64Wav = AudioUtils.floatsToWavBase64(samples, 16000);
-      TTSService.instance.resetCancellation();
       JetsonLinkService.instance.sendAudio(b64Wav);
     });
 

@@ -1,70 +1,103 @@
 // lib/services/playback_service.dart
 
+import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_tts/flutter_tts.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:head/core/robot_state.dart';
+
+class QueuedSentence {
+  final String filePath;
+  final String text;
+  QueuedSentence(this.filePath, this.text);
+}
 
 class PlaybackService {
   static final PlaybackService instance = PlaybackService._internal();
   PlaybackService._internal();
 
-  final FlutterTts _flutterTts = FlutterTts();
+  final AudioPlayer _player = AudioPlayer();
 
-  final Map<int, String> _queue = {};
+  final Map<int, QueuedSentence> _queue = {};
   int _nextPlayIdx = 0;
   bool _isPlaying = false;
   bool _isGenerationDone = false;
 
-  // --- Wait for 1 sentences to prevent network gaps ---
+  // --- NEW: Track async disk writes to prevent Race Conditions ---
+  int _pendingWrites = 0;
+
   final int _prebufferLimit = 1;
 
   Future<void> init() async {
-    await _flutterTts.setSharedInstance(true);
-    // await _flutterTts.setLanguage("en-US");
-    await _flutterTts.setSpeechRate(0.5);
-    await _flutterTts.setVolume(1.0);
-    await _flutterTts.setPitch(1.2);
-    _flutterTts.setStartHandler(() {
-      RobotBrain.instance.markFirstResponse();
+    await _player.setAudioContext(
+      AudioContext(
+        android: AudioContextAndroid(
+          isSpeakerphoneOn: true,
+          audioMode: AndroidAudioMode.normal,
+          stayAwake: true,
+          contentType: AndroidContentType.speech,
+          usageType: AndroidUsageType.assistant,
+          audioFocus: AndroidAudioFocus.gain,
+        ),
+      ),
+    );
+
+    _player.onPlayerComplete.listen((_) {
+      _playNext();
     });
-    await _flutterTts.awaitSpeakCompletion(true);
   }
 
-  void enqueueSentence(int index, String text) {
-    debugPrint("📦 [Playback] enqueue text $index: $text");
-    _queue[index] = text;
-    _checkAndPlay();
+  Future<void> enqueueAudio(
+    int index,
+    String text,
+    Uint8List audioBytes,
+  ) async {
+    debugPrint("📦 [Playback] Enqueue sentence $index started");
+    _pendingWrites++; // Lock cleanup
+
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final file = File('${tempDir.path}/sentence_$index.wav');
+      await file.writeAsBytes(audioBytes);
+
+      _queue[index] = QueuedSentence(file.path, text);
+    } finally {
+      _pendingWrites--; // Release lock
+      _checkAndPlay();
+    }
   }
 
   void onGenerationDone() {
-    debugPrint("🏁 [Playback] generation complete signaled");
     _isGenerationDone = true;
     _checkAndPlay();
   }
 
   Future<void> resetForNewTurn() async {
-    await _flutterTts.stop();
+    await _player.stop();
     _queue.clear();
     _nextPlayIdx = 0;
     _isPlaying = false;
     _isGenerationDone = false;
+    _pendingWrites = 0;
     RobotBrain.instance.currentSubtitle.value = "";
+    _cleanupTempFiles();
   }
 
   void _checkAndPlay() {
     if (_isPlaying) return;
 
     if (_queue.containsKey(_nextPlayIdx)) {
-      // Start playing if we hit the limit, OR if LLaMA is completely done,
-      // OR if we already started playing (index > 0)
-      bool meetsLimit = _queue.length >= _prebufferLimit;
-      if (meetsLimit || _isGenerationDone || _nextPlayIdx > 0) {
+      if (_queue.length >= _prebufferLimit ||
+          _isGenerationDone ||
+          _nextPlayIdx > 0) {
         _playNext();
       }
-    } else if (_isGenerationDone && _queue.isEmpty) {
+      // --- CHANGED: Ensure no async writes are pending before declaring playback done ---
+    } else if (_isGenerationDone && _queue.isEmpty && _pendingWrites == 0) {
       _isPlaying = false;
       RobotBrain.instance.setIdle();
       RobotBrain.instance.currentSubtitle.value = "";
+      _cleanupTempFiles();
     }
   }
 
@@ -73,44 +106,46 @@ class PlaybackService {
       _isPlaying = true;
       RobotBrain.instance.setSpeaking();
 
-      final rawText = _queue.remove(_nextPlayIdx)!;
+      if (_nextPlayIdx == 0) RobotBrain.instance.markFirstResponse();
+
+      final item = _queue.remove(_nextPlayIdx)!;
       _nextPlayIdx++;
 
-      // --- BULLETPROOF TTS CLEANUP ---
-      // 1. Remove all asterisks and markdown symbols
-      var cleanText = rawText.replaceAll(RegExp(r'[*_~]'), '');
-      // 2. Remove emojis (basic emoji regex range)
-      cleanText = cleanText.replaceAll(RegExp(r'[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]', unicode: true), '');
-      // 3. Remove periods after single-letter initials before names
-      cleanText = cleanText.replaceAllMapped(
-        RegExp(r'\b([A-Z])\.(?=\s+[A-Z])'),
-        (match) => match.group(1)!,
-      );
-      
-      debugPrint("🔊 [Playback] playing sentence $_nextPlayIdx: $cleanText");
-
-      RobotBrain.instance.currentSubtitle.value = cleanText;
-
-      await _flutterTts.speak(cleanText);
-
-      _isPlaying = false;
-      _playNext(); // Recursively play next
+      RobotBrain.instance.currentSubtitle.value = item.text;
+      await _player.play(DeviceFileSource(item.filePath));
     } else {
       _isPlaying = false;
-      if (_isGenerationDone) {
+      if (_isGenerationDone && _pendingWrites == 0) {
         RobotBrain.instance.setIdle();
         RobotBrain.instance.currentSubtitle.value = "";
+        _cleanupTempFiles();
       }
     }
   }
 
   void stopAndClear() {
-    _flutterTts.stop();
+    _player.stop();
     _queue.clear();
     _nextPlayIdx = 0;
     _isPlaying = false;
     _isGenerationDone = false;
+    _pendingWrites = 0;
     RobotBrain.instance.setIdle();
     RobotBrain.instance.currentSubtitle.value = "";
+  }
+
+  Future<void> _cleanupTempFiles() async {
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final dir = Directory(tempDir.path);
+      final entities = await dir.list().toList();
+      for (var entity in entities) {
+        if (entity is File &&
+            entity.path.contains('sentence_') &&
+            entity.path.endsWith('.wav')) {
+          await entity.delete();
+        }
+      }
+    } catch (_) {}
   }
 }

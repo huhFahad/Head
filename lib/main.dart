@@ -3,7 +3,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:head/services/tts_service.dart';
 import 'package:head/services/playback_service.dart';
 import 'package:head/services/jetson_link_service.dart';
 import 'package:head/services/vad_input_service.dart';
@@ -22,12 +21,12 @@ void main() async {
   debugPrint("Booting Robot Pipeline...");
 
   await MemoryService.instance.init();
-  await TTSService.instance.init();
-
-  // Await standard player audio context setup!
   await PlaybackService.instance.init();
-
   await JetsonLinkService.instance.fetchActiveMediaMarker();
+
+  JetsonLinkService.instance.connectWebSocket();
+
+  await VadInputService.instance.startListening();
 
   debugPrint("Robot Pipeline Active.");
 
@@ -68,7 +67,6 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
 
   Future<void> _clearSession() async {
     MemoryService.instance.clearSession();
-    TTSService.instance.cancelCurrentTurn();
     await PlaybackService.instance.resetForNewTurn();
     await JetsonLinkService.instance.cancelActiveRequest();
     await VadInputService.instance.stopListening();
