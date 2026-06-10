@@ -15,7 +15,7 @@ class JetsonLinkService {
   JetsonLinkService._internal();
 
   final String serverIp = "10.71.172.190";
-  final String port = "8080";
+  final String port = "8000";
 
   String _mediaMarker = "<__media__>";
   http.Client? _activeClient;
@@ -59,8 +59,13 @@ class JetsonLinkService {
         "prompt_string": promptString,
         "multimodal_data": [base64Wav],
       },
-      "stream": true,
+      "stream": false,
       "cache_prompt": false,
+
+      "temperature": 0.2,
+      "top_p": 0.8,
+
+      "stop": ["<|turn|>"],
     };
 
     final request = http.Request(
@@ -93,12 +98,14 @@ class JetsonLinkService {
       String tokenBuffer = "";
       String assistantReply = "";
       String transcriptText = "";
+      final StringBuffer rawResponse = StringBuffer();
 
       _activeSubscription = response.stream
           .transform(utf8.decoder)
           .transform(const LineSplitter())
           .listen(
             (line) {
+              rawResponse.writeln(line);
               final trimmed = line.trim();
               if (trimmed.isEmpty) return;
               debugPrint(
@@ -156,6 +163,9 @@ class JetsonLinkService {
               debugPrint(
                 "✅ [Jetson] stream done after ${stopwatch.elapsedMilliseconds}ms",
               );
+              // debugPrint("🧾 [Jetson] raw response start");
+              // debugPrint(rawResponse.toString());
+              // debugPrint("🧾 [Jetson] raw response end");
               _generationTimeout?.cancel();
               String finalSentence = _splitter.flush();
               if (finalSentence.isNotEmpty) {

@@ -10,10 +10,12 @@ import 'package:head/services/vad_input_service.dart';
 import 'package:head/services/memory_service.dart';
 import 'package:head/core/robot_state.dart';
 
+bool RELEASE = false;
+
 void main() async {
-  // if (kReleaseMode) {
-  //   debugPrint = (String? message, {int? wrapWidth}) {};
-  // }
+  if (kReleaseMode && RELEASE) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
 
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -227,7 +229,7 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // --- CHANGED: Long Press to open memory ---
+                // --- Long Press to open memory ---
                 GestureDetector(
                   onLongPress: () => _showMemoryDialog(context),
                   child: Container(

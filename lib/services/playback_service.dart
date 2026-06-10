@@ -98,7 +98,6 @@
 //   }
 // }
 
-
 // lib/services/playback_service.dart
 
 import 'package:flutter/foundation.dart';
@@ -116,16 +115,19 @@ class PlaybackService {
   bool _isPlaying = false;
   bool _isGenerationDone = false;
 
-  // --- CHANGED: Wait for 2 sentences to prevent network gaps ---
-  final int _prebufferLimit = 2; 
+  // --- Wait for 1 sentences to prevent network gaps ---
+  final int _prebufferLimit = 1;
 
   Future<void> init() async {
     await _flutterTts.setSharedInstance(true);
     // await _flutterTts.setLanguage("en-US");
-    await _flutterTts.setSpeechRate(0.6); 
+    await _flutterTts.setSpeechRate(0.5);
     await _flutterTts.setVolume(1.0);
-    await _flutterTts.setPitch(1.0);
-    await _flutterTts.awaitSpeakCompletion(true); 
+    await _flutterTts.setPitch(1.2);
+    _flutterTts.setStartHandler(() {
+      RobotBrain.instance.markFirstResponse();
+    });
+    await _flutterTts.awaitSpeakCompletion(true);
   }
 
   void enqueueSentence(int index, String text) {
@@ -153,7 +155,7 @@ class PlaybackService {
     if (_isPlaying) return;
 
     if (_queue.containsKey(_nextPlayIdx)) {
-      // Start playing if we hit the limit, OR if LLaMA is completely done, 
+      // Start playing if we hit the limit, OR if LLaMA is completely done,
       // OR if we already started playing (index > 0)
       bool meetsLimit = _queue.length >= _prebufferLimit;
       if (meetsLimit || _isGenerationDone || _nextPlayIdx > 0) {
@@ -171,17 +173,20 @@ class PlaybackService {
       _isPlaying = true;
       RobotBrain.instance.setSpeaking();
 
-      if (_nextPlayIdx == 0) {
-        RobotBrain.instance.markFirstResponse();
-      }
-
-      final text = _queue.remove(_nextPlayIdx)!;
-      debugPrint("🔊 [Playback] playing sentence $_nextPlayIdx");
+      final rawText = _queue.remove(_nextPlayIdx)!;
       _nextPlayIdx++;
 
-      RobotBrain.instance.currentSubtitle.value = text;
+      // --- BULLETPROOF TTS CLEANUP ---
+      // 1. Remove all asterisks and markdown symbols
+      var cleanText = rawText.replaceAll(RegExp(r'[*_~]'), '');
+      // 2. Remove emojis (basic emoji regex range)
+      cleanText = cleanText.replaceAll(RegExp(r'[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]', unicode: true), '');
+      
+      debugPrint("🔊 [Playback] playing sentence $_nextPlayIdx: $cleanText");
 
-      await _flutterTts.speak(text);
+      RobotBrain.instance.currentSubtitle.value = cleanText;
+
+      await _flutterTts.speak(cleanText);
 
       _isPlaying = false;
       _playNext(); // Recursively play next
