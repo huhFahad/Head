@@ -247,6 +247,46 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
 
                 Row(
                   children: [
+                    // --- WEB SEARCH TOGGLE ---
+                    Container(
+                      margin: const EdgeInsets.only(right: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white10,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.travel_explore,
+                            color: Colors.cyanAccent,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            "Web Search",
+                            style: TextStyle(color: Colors.white, fontSize: 14),
+                          ),
+                          ValueListenableBuilder<bool>(
+                            valueListenable:
+                                RobotBrain.instance.webSearchEnabled,
+                            builder: (context, enabled, child) {
+                              return Switch(
+                                value: enabled,
+                                activeColor: Colors.cyanAccent,
+                                onChanged: (val) =>
+                                    RobotBrain.instance.webSearchEnabled.value =
+                                        val,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+
                     // Subtitles Toggle
                     ValueListenableBuilder<bool>(
                       valueListenable: RobotBrain.instance.showSubtitles,
@@ -322,6 +362,35 @@ class _RobotFaceScreenState extends State<RobotFaceScreen> {
                   ],
                 ),
               ],
+            ),
+          ),
+
+          Positioned(
+            bottom: 120, // Places it just above the subtitle box
+            left: MediaQuery.of(context).size.width * 0.25,
+            right: MediaQuery.of(context).size.width * 0.25,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: Colors.white24),
+              ),
+              child: TextField(
+                controller: RobotBrain.instance.contextHintController,
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+                textAlign: TextAlign.center,
+                decoration: const InputDecoration(
+                  hintText:
+                      "Type a hard word to help Cento hear (e.g. 'Gemma', 'Trivandrum')...",
+                  hintStyle: TextStyle(color: Colors.white38),
+                  border: InputBorder.none,
+                ),
+                onSubmitted: (_) {
+                  // Hide keyboard when user presses enter
+                  FocusScope.of(context).unfocus();
+                },
+              ),
             ),
           ),
 

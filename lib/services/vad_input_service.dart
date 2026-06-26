@@ -127,7 +127,7 @@ class VadInputService {
         numChannels: 1,
         echoCancel: true,
         noiseSuppress: true,
-        autoGain: false,
+        autoGain: true,
       ),
     );
   }

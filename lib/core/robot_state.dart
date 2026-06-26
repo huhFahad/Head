@@ -1,6 +1,6 @@
-// lib/core/robot_state.dart
+// robot_state.dart
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart'; // Needed for TextEditingController
 
 enum RobotActivity {
   idle,
@@ -21,16 +21,21 @@ class RobotBrain {
 
   final ValueNotifier<bool> isMuted = ValueNotifier(true);
   final ValueNotifier<bool> interruptOn = ValueNotifier(false);
-
   final ValueNotifier<bool> showSubtitles = ValueNotifier(true);
-  final ValueNotifier<String> currentSubtitle = ValueNotifier("");
 
+  // --- NEW: Web Search Toggle ---
+  final ValueNotifier<bool> webSearchEnabled = ValueNotifier(true);
+
+  // --- NEW: Context Hint Controller ---
+  final TextEditingController contextHintController = TextEditingController();
+
+  final ValueNotifier<String> currentSubtitle = ValueNotifier("");
   final ValueNotifier<String> latencyMetric = ValueNotifier("");
   DateTime? _requestStartTime;
 
   void markRequestStart() {
     _requestStartTime = DateTime.now();
-    latencyMetric.value = ""; // Clear old metric
+    latencyMetric.value = "";
   }
 
   void markFirstResponse() {
